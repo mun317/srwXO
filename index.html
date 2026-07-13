@@ -1,0 +1,687 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>add01dat 통합 관리 웹 (모바일/태블릿 완벽 지원)</title>
+    <!-- 일본어 CP932 / Shift-JIS 바이트 정확도 계산을 위한 라이브러리 -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/encoding-japanese/2.0.0/encoding.min.js"></script>
+    <style>
+        :root {
+            --bg-color: #f4f6f9;
+            --card-bg: #ffffff;
+            --primary: #1976d2;
+            --success: #388e3c;
+            --warning: #f57c00;
+            --danger: #d32f2f;
+            --border: #ccc;
+        }
+        * { box-sizing: border-box; font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif; }
+        body { background-color: var(--bg-color); margin: 0; padding: 10px; padding-bottom: 120px; font-size: 14px; }
+        h2 { text-align: center; color: #333; margin-top: 5px; }
+        .panel { background: var(--card-bg); border: 1px solid var(--border); border-radius: 8px; padding: 12px; margin-bottom: 10px; box-shadow: 0 2px 4px rgba(0,0,0,0.05); }
+        .panel-title { font-weight: bold; color: var(--primary); margin-bottom: 8px; font-size: 15px; border-bottom: 2px solid #e0e0e0; padding-bottom: 4px; }
+        .file-controls { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+        .file-box { border: 1px dashed #aaa; padding: 6px 10px; border-radius: 6px; background: #fafafa; flex: 1; min-width: 200px; }
+        .file-box label { font-weight: bold; display: block; margin-bottom: 4px; color: #555; }
+        .file-box input[type="file"] { width: 100%; font-size: 12px; }
+        
+        /* 공통 설정값 패널 */
+        .config-grid { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+        .config-item { display: flex; align-items: center; gap: 4px; }
+        .config-item label { font-weight: bold; font-size: 13px; }
+        select, input[type="text"], input[type="number"] { padding: 6px; border: 1px solid #bbb; border-radius: 4px; font-size: 14px; }
+        
+        /* 대사 행 카드 */
+        .row-card { background: var(--card-bg); border: 2px solid #e0e0e0; border-radius: 8px; padding: 10px; margin-bottom: 10px; }
+        .row-header { display: flex; justify-content: space-between; align-items: center; background: #e8eaf6; padding: 6px 10px; border-radius: 4px; font-weight: bold; margin-bottom: 8px; }
+        .text-group { display: flex; flex-direction: column; gap: 4px; margin-bottom: 8px; }
+        .text-row { display: flex; gap: 6px; align-items: stretch; }
+        .text-label { width: 70px; font-weight: bold; font-size: 12px; display: flex; align-items: center; justify-content: center; background: #eee; border-radius: 4px; text-align: center; }
+        .pilot-input { width: 30%; font-size: 14px; }
+        .dialog-input { width: 70%; font-size: 14px; min-height: 45px; resize: vertical; }
+        .byte-badge { font-size: 12px; font-weight: bold; padding: 4px 8px; border-radius: 4px; align-self: center; white-space: nowrap; }
+        .byte-normal { background: #e3f2fd; color: #0d47a1; }
+        .byte-error { background: #ffebee; color: #c62828; border: 1px solid #c62828; }
+        
+        /* 개별 설정값 영역 */
+        .row-config-bar { background: #f0f4f8; padding: 6px 10px; border-radius: 4px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 13px; margin-bottom: 8px; }
+        
+        /* 하단 고정 컨트롤러 */
+        .bottom-bar { position: fixed; bottom: 0; left: 0; right: 0; background: #333; color: white; padding: 8px 10px; box-shadow: 0 -2px 10px rgba(0,0,0,0.3); z-index: 1000; }
+        .nav-controls, .action-controls { display: flex; justify-content: space-between; align-items: center; gap: 5px; margin-bottom: 6px; flex-wrap: wrap; }
+        .action-controls { margin-bottom: 0; }
+        .btn { padding: 8px 12px; border: none; border-radius: 6px; font-weight: bold; cursor: pointer; font-size: 13px; text-align: center; transition: 0.2s; white-space: nowrap; }
+        .btn:active { transform: scale(0.97); }
+        .btn-primary { background: var(--primary); color: white; }
+        .btn-success { background: var(--success); color: white; }
+        .btn-warning { background: var(--warning); color: white; }
+        .btn-danger { background: var(--danger); color: white; }
+        .btn-yellow { background: #ffeb3b; color: #333; }
+        .btn-light { background: #f5f5f5; color: #333; border: 1px solid #ccc; }
+        
+        /* 모달 (히스토리 팝업) */
+        .modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.6); z-index: 2000; justify-content: center; align-items: center; padding: 10px; }
+        .modal-content { background: white; width: 100%; max-width: 700px; max-height: 85vh; border-radius: 8px; display: flex; flex-direction: column; overflow: hidden; }
+        .modal-header { padding: 12px; background: var(--primary); color: white; font-weight: bold; display: flex; justify-content: space-between; }
+        .modal-body { padding: 10px; overflow-y: auto; flex: 1; }
+        .history-item { border-bottom: 1px solid #eee; padding: 8px 0; font-size: 13px; }
+        .history-time { font-size: 11px; color: #666; font-weight: bold; }
+        
+        /* 반응형 모바일 조정 */
+        @media (max-width: 600px) {
+            .text-row { flex-direction: column; gap: 2px; }
+            .pilot-input, .dialog-input { width: 100%; }
+            .text-label { width: 100%; padding: 2px 0; }
+            .nav-controls, .action-controls { justify-content: center; }
+            .btn { flex: 1; padding: 10px 6px; font-size: 12px; }
+        }
+    </style>
+</head>
+<body>
+
+    <h2>🛠️ add01dat 모바일/태블릿 통합 관리자</h2>
+
+    <!-- 1. 파일 로드 패널 -->
+    <div class="panel">
+        <div class="panel-title">1️⃣ 필수 파일 불러오기 (터치해서 파일 선택)</div>
+        <div class="file-controls">
+            <div class="file-box">
+                <label>📄 1. CSV 파일 열기</label>
+                <input type="file" id="csvFileInput" accept=".csv">
+            </div>
+            <div class="file-box">
+                <label>⚙️ 2. mapping.txt (선택)</label>
+                <input type="file" id="mapFileInput" accept=".txt,.json">
+            </div>
+            <div class="file-box">
+                <label>📦 3. add01dat.bin (BIN 주입시 필수)</label>
+                <input type="file" id="binFileInput" accept=".bin">
+            </div>
+        </div>
+    </div>
+
+    <!-- 2. 공통 설정값 패널 -->
+    <div class="panel" style="border-color: #1a237e;">
+        <div class="panel-title" style="color: #1a237e;">★ 공통 설정값 (한글 최초 수정 시 자동 적용 / 비워두면 안 됨)</div>
+        <div class="config-grid">
+            <div class="config-item">
+                <label>1.주인공 성별:</label>
+                <select id="comGen"><option value="">없음</option><option value="남">남</option><option value="여">여</option></select>
+            </div>
+            <div class="config-item">
+                <label>2.로봇 타입:</label>
+                <select id="comRob"><option value="">없음</option><option value="리얼">리얼</option><option value="슈퍼">슈퍼</option></select>
+            </div>
+            <div class="config-item">
+                <label>3.회차:</label>
+                <input type="text" id="comCnt" style="width: 60px;" placeholder="">
+            </div>
+            <div class="config-item">
+                <label>4.타입:</label>
+                <select id="comTyp"><option value="">없음</option><option value="메인">메인</option><option value="서브">서브</option></select>
+            </div>
+        </div>
+    </div>
+
+    <!-- 3. 대사 편집 메인 컨테이너 -->
+    <div id="mainContainer">
+        <div style="text-align: center; padding: 40px; color: #888; font-weight: bold;">
+            상단의 [CSV 파일 열기]를 눌러 대사 작업을 시작하세요.
+        </div>
+    </div>
+
+    <!-- 4. 하단 고정 네비게이션 및 컨트롤 바 -->
+    <div class="bottom-bar">
+        <div class="nav-controls">
+            <div style="display: flex; align-items: center; gap: 4px;">
+                <span>이동:</span>
+                <input type="number" id="pageJumpInput" style="width: 50px; text-align: center;" value="1">
+                <button class="btn btn-light" onclick="jumpToPage()" style="padding: 4px 8px;">이동</button>
+            </div>
+            <div style="display: flex; align-items: center; gap: 4px;">
+                <input type="text" id="searchInput" placeholder="검색어 입력..." style="width: 100px;">
+                <button class="btn btn-light" onclick="searchText('all')" style="padding: 4px 8px;">전체</button>
+                <button class="btn btn-primary" onclick="searchText('ko')" style="padding: 4px 8px;">한글</button>
+            </div>
+            <div style="display: flex; align-items: center; gap: 4px;">
+                <span style="font-size: 12px; color: #ff8a80;">바이트초과:</span>
+                <button class="btn btn-danger" onclick="navigateOverflow(-1)" style="padding: 4px 8px;">◀이전</button>
+                <button class="btn btn-danger" onclick="navigateOverflow(1)" style="padding: 4px 8px;">다음▶</button>
+                <span id="overflowStatus" style="font-size: 11px; color: #ffeb3b;"></span>
+            </div>
+        </div>
+        <div class="action-controls">
+            <button class="btn btn-light" onclick="prevPage()">◀ 이전</button>
+            <span id="pageLabel" style="font-weight: bold; font-size: 14px; min-width: 60px; text-align: center;">0 / 0</span>
+            <button class="btn btn-light" onclick="nextPage()">다음 ▶</button>
+            <button class="btn btn-success" onclick="exportCSV()">💾 CSV 다운로드</button>
+            <button class="btn btn-warning" onclick="injectToBin()">📦 BIN 주입 다운</button>
+            <button class="btn btn-yellow" onclick="convertAllMapping()">⚡ 전체매핑변환</button>
+        </div>
+    </div>
+
+    <!-- 5. 히스토리 확인 모달 팝업 -->
+    <div class="modal" id="historyModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <span id="historyModalTitle">📜 변경 히스토리</span>
+                <button onclick="closeModal()" style="background:none; border:none; color:white; font-size:18px; font-weight:bold; cursor:pointer;">✕</button>
+            </div>
+            <div class="modal-body" id="historyModalBody"></div>
+            <div style="padding: 10px; background: #eee; text-align: right;">
+                <button class="btn btn-light" onclick="closeModal()">닫기</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 전역 상태 변수
+        let csvData = [];
+        let mappingDict = {}; // { 변환된문자: 원본문자 } 역방향 매핑
+        let binBuffer = null;
+        let currentPage = 0;
+        const itemsPerPage = 4;
+        let searchMatches = [];
+        let currentMatchIdx = -1;
+        let lastSearchQuery = "";
+        let lastSearchMode = "all";
+        let lastOverflowIdx = -1;
+
+        // 히스토리 로드 (로컬 스토리지 사용)
+        let historyData = JSON.parse(localStorage.getItem('add01dat_history') || '{}');
+
+        // [이벤트 리스너] 파일 로드
+        document.getElementById('csvFileInput').addEventListener('change', function(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function(evt) {
+                parseCSV(evt.target.result);
+                currentPage = 0;
+                renderUI();
+            };
+            reader.readAsText(file, 'utf-8');
+        });
+
+        document.getElementById('mapFileInput').addEventListener('change', function(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function(evt) {
+                try {
+                    const raw = JSON.parse(evt.target.result);
+                    mappingDict = {};
+                    for (let key in raw) {
+                        mappingDict[raw[key]] = key; // 역방향 매핑 구성
+                    }
+                    alert('✅ 매핑 테이블(json/txt)을 성공적으로 로드했습니다!');
+                } catch(err) {
+                    alert('❌ 매핑 파일 파싱 오류. 올바른 JSON 형식인지 확인하세요.');
+                }
+            };
+            reader.readAsText(file, 'utf-8');
+        });
+
+        document.getElementById('binFileInput').addEventListener('change', function(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function(evt) {
+                binBuffer = evt.target.result;
+                alert('📦 BIN 파일을 바이너리 메모리에 로드했습니다!');
+            };
+            reader.readAsArrayBuffer(file);
+        });
+
+        // CSV 파서 (쌍따옴표 내의 줄바꿈 및 쉼표 완벽 처리)
+        function parseCSV(text) {
+            const rows = [];
+            let row = [];
+            let val = '';
+            let inQuotes = false;
+            for (let i = 0; i < text.length; i++) {
+                const c = text[i];
+                const next = text[i+1];
+                if (c === '"') {
+                    if (inQuotes && next === '"') { val += '"'; i++; }
+                    else { inQuotes = !inQuotes; }
+                } else if (c === ',' && !inQuotes) {
+                    row.push(val); val = '';
+                } else if ((c === '\r' || c === '\n') && !inQuotes) {
+                    if (c === '\r' && next === '\n') i++;
+                    row.push(val); val = '';
+                    if (row.length > 0 && (row.length > 1 || row[0] !== '')) rows.push(row);
+                    row = [];
+                } else {
+                    val += c;
+                }
+            }
+            if (val || row.length > 0) {
+                row.push(val); rows.push(row);
+            }
+            // 첫 줄(헤더) 제외하고 데이터 저장 (길이 8로 맞춤)
+            csvData = rows.slice(1).map(r => {
+                while(r.length < 8) r.push("");
+                return r;
+            });
+            alert(`✅ 총 ${csvData.length}개의 대사 항목을 로드했습니다!`);
+        }
+
+        // CP932 바이트 수 계산 함수
+        function getCP932Length(str) {
+            if (!str) return 0;
+            if (typeof Encoding !== 'undefined') {
+                return Encoding.stringToCode(str, 'SJIS').length;
+            }
+            // 라이브러리 없을 시 한글/특수문자 2바이트 근사치 계산
+            let len = 0;
+            for(let i=0; i<str.length; i++) {
+                len += (str.charCodeAt(i) > 255) ? 2 : 1;
+            }
+            return len;
+        }
+
+        // 매핑 변환 적용
+        function applyMap(text) {
+            if (!text) return "";
+            let mapped = "";
+            for (let char of text) {
+                if (["\n", " ", "\t", "\r"].includes(char)) mapped += char;
+                else mapped += (mappingDict[char] || char);
+            }
+            return mapped;
+        }
+
+        // 전체 매핑 변환 (Ctrl+S 로직)
+        function convertAllMapping() {
+            if (csvData.length === 0) return alert('먼저 CSV 파일을 열어주세요.');
+            csvData.forEach(row => {
+                const mapPilot = applyMap(row[4] || row[2]);
+                const mapDialog = applyMap(row[5] || row[3]);
+                row[6] = `${mapPilot}KK${mapDialog}`;
+            });
+            renderUI();
+            alert('⚡ 전체 매핑 변환이 완료되었습니다! (저장을 원하시면 [CSV 다운로드]를 누르세요)');
+        }
+
+        // 히스토리 로그 기록
+        function logHistory(offset, ko_p, ko_d, config) {
+            if (!offset) return;
+            const now = new Date();
+            const timeStr = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')} ${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}:${String(now.getSeconds()).padStart(2,'0')}`;
+            
+            if (!historyData[offset]) historyData[offset] = [];
+            const histList = historyData[offset];
+            
+            // 중복 저장 방지
+            if (histList.length > 0) {
+                const last = histList[histList.length - 1];
+                if (last.ko_p === ko_p && last.ko_d === ko_d && JSON.stringify(last.config) === JSON.stringify(config)) return;
+            }
+
+            histList.push({ time: timeStr, ko_p, ko_d, config: {...config} });
+            localStorage.setItem('add01dat_history', JSON.stringify(historyData));
+        }
+
+        // UI 렌더링
+        function renderUI() {
+            const container = document.getElementById('mainContainer');
+            if (csvData.length === 0) {
+                container.innerHTML = `<div style="text-align: center; padding: 40px; color: #888; font-weight: bold;"> CSV 파일을 불러와 주세요.</div>`;
+                return;
+            }
+
+            container.innerHTML = "";
+            const start = currentPage * itemsPerPage;
+            const end = Math.min(start + itemsPerPage, csvData.length);
+
+            for (let i = start; i < end; i++) {
+                const row = csvData[i];
+                const fullJp = `${row[2]}KK${row[3]}`;
+                const jpBytes = getCP932Length(fullJp);
+                const mapBytes = row[6] ? getCP932Length(row[6]) : 0;
+                const isOverflow = mapBytes > jpBytes;
+
+                // 설정값 파싱
+                let cfg = {};
+                try { if(row[7]) cfg = JSON.parse(row[7]); } catch(e){}
+
+                const card = document.createElement('div');
+                card.className = 'row-card';
+                card.innerHTML = `
+                    <div class="row-header">
+                        <span>항목 ${i+1} [Offset: ${row[0]}]</span>
+                        <button class="btn btn-light" style="padding: 4px 8px; font-size:11px; background:#fff;" onclick="showHistory(${i})">📜 히스토리 / 원복</button>
+                    </div>
+                    
+                    <!-- 일본어 영역 -->
+                    <div class="text-group">
+                        <div class="text-row">
+                            <span class="text-label" style="background:#e0e0e0;">일 문</span>
+                            <input type="text" class="pilot-input" value="${row[2].replace(/"/g, '&quot;')}" readonly style="background:#f9f9f9; color:#555;">
+                            <textarea class="dialog-input" readonly style="background:#f9f9f9; color:#555;">${row[3]}</textarea>
+                            <span class="byte-badge byte-normal">${jpBytes} byte</span>
+                        </div>
+                    </div>
+
+                    <!-- 한글 입력 영역 -->
+                    <div class="text-group">
+                        <div class="text-row">
+                            <span class="text-label" style="background:#bbdefb; color:#0d47a1;">한 글</span>
+                            <input type="text" class="pilot-input ko-pilot" data-idx="${i}" value="${(row[4]||"").replace(/"/g, '&quot;')}" placeholder="파일럿 한글">
+                            <textarea class="dialog-input ko-dialog" data-idx="${i}" placeholder="대사 한글">${row[5]||""}</textarea>
+                        </div>
+                    </div>
+
+                    <!-- 개별 설정값 바 -->
+                    <div class="row-config-bar">
+                        <b>[대사 설정값]</b>
+                        성별:<select class="cfg-gen" data-idx="${i}"><option value="">없음</option><option value="남" ${cfg.gender==='남'?'selected':''}>남</option><option value="여" ${cfg.gender==='여'?'selected':''}>여</option></select>
+                        로봇:<select class="cfg-rob" data-idx="${i}"><option value="">없음</option><option value="리얼" ${cfg.robot==='리얼'?'selected':''}>리얼</option><option value="슈퍼" ${cfg.robot==='슈퍼'?'selected':''}>슈퍼</option></select>
+                        회차:<input type="text" class="cfg-cnt" data-idx="${i}" style="width:50px;" value="${cfg.playcount||''}">
+                        타입:<select class="cfg-typ" data-idx="${i}"><option value="">없음</option><option value="메인" ${cfg.type==='메인'?'selected':''}>메인</option><option value="서브" ${cfg.type==='서브'?'selected':''}>서브</option></select>
+                    </div>
+
+                    <!-- 매핑 결과 영역 -->
+                    <div class="text-group">
+                        <div class="text-row">
+                            <span class="text-label" style="background:#c8e6c9; color:#1b5e20;">매핑결과</span>
+                            <textarea class="dialog-input" readonly style="width:100%; background:#fcfcfc;">${row[6]||""}</textarea>
+                            <span class="byte-badge ${isOverflow ? 'byte-error' : 'byte-normal'}">${mapBytes} byte</span>
+                        </div>
+                    </div>
+                `;
+                container.appendChild(card);
+            }
+
+            // 페이지 하단 상태 업데이트
+            const totalPages = Math.ceil(csvData.length / itemsPerPage);
+            document.getElementById('pageLabel').innerText = `${currentPage + 1} / ${totalPages}`;
+            document.getElementById('pageJumpInput').value = currentPage + 1;
+
+            // 이벤트 바인딩 (실시간 동기화)
+            document.querySelectorAll('.ko-pilot, .ko-dialog').forEach(elem => {
+                elem.addEventListener('input', function() {
+                    syncData(parseInt(this.getAttribute('data-idx')));
+                });
+            });
+            document.querySelectorAll('.cfg-gen, .cfg-rob, .cfg-cnt, .cfg-typ').forEach(elem => {
+                elem.addEventListener('change', function() {
+                    updateRowConfig(parseInt(this.getAttribute('data-idx')));
+                });
+                elem.addEventListener('input', function() {
+                    updateRowConfig(parseInt(this.getAttribute('data-idx')));
+                });
+            });
+        }
+
+        // 실시간 동기화 및 공통설정값 자동 주입 로직
+        function syncData(dataIdx) {
+            const card = document.querySelector(`.ko-pilot[data-idx="${dataIdx}"]`).closest('.row-card');
+            const newKoP = card.querySelector('.ko-pilot').value;
+            const newKoD = card.querySelector('.ko-dialog').value;
+
+            const targetJpP = csvData[dataIdx][2];
+            const targetJpD = csvData[dataIdx][3];
+
+            // 설정값 확인 및 공통설정 주입
+            let cfg = {};
+            try { if(csvData[dataIdx][7]) cfg = JSON.parse(csvData[dataIdx][7]); } catch(e){}
+            const commonCfg = {
+                gender: document.getElementById('comGen').value,
+                robot: document.getElementById('comRob').value,
+                playcount: document.getElementById('comCnt').value.trim(),
+                type: document.getElementById('comTyp').value
+            };
+            const isCommonExist = Object.values(commonCfg).some(v => v !== "");
+            const isCfgEmpty = Object.keys(cfg).length === 0 || !Object.values(cfg).some(v => v !== "");
+
+            if (isCfgEmpty && (newKoP || newKoD) && isCommonExist) {
+                cfg = { ...commonCfg };
+                saveRowConfig(dataIdx, cfg);
+                card.querySelector('.cfg-gen').value = cfg.gender || "";
+                card.querySelector('.cfg-rob').value = cfg.robot || "";
+                card.querySelector('.cfg-cnt').value = cfg.playcount || "";
+                card.querySelector('.cfg-typ').value = cfg.type || "";
+            }
+
+            // 동일 일문 데이터 전체 동기화
+            csvData.forEach((row, idx) => {
+                if (row[2] === targetJpP && row[3] === targetJpD) {
+                    row[4] = newKoP;
+                    row[5] = newKoD;
+                    if (Object.values(cfg).some(v => v !== "")) {
+                        row[7] = JSON.stringify(cfg);
+                    }
+                    // 현재 화면에 렌더링된 다른 동기화 항목 UI도 업데이트
+                    const otherPilot = document.querySelector(`.ko-pilot[data-idx="${idx}"]`);
+                    if (otherPilot && idx !== dataIdx) {
+                        otherPilot.value = newKoP;
+                        otherPilot.closest('.row-card').querySelector('.ko-dialog').value = newKoD;
+                    }
+                }
+            });
+
+            logHistory(csvData[dataIdx][0], newKoP, newKoD, cfg);
+        }
+
+        function getRowConfig(idx) {
+            try { return JSON.parse(csvData[idx][7] || "{}"); } catch(e){ return {}; }
+        }
+
+        function saveRowConfig(idx, cfg) {
+            if (!Object.values(cfg).some(v => v !== "")) csvData[idx][7] = "";
+            else csvData[idx][7] = JSON.stringify(cfg);
+        }
+
+        function updateRowConfig(dataIdx) {
+            const card = document.querySelector(`.cfg-gen[data-idx="${dataIdx}"]`).closest('.row-card');
+            const cfg = {
+                gender: card.querySelector('.cfg-gen').value,
+                robot: card.querySelector('.cfg-rob').value,
+                playcount: card.querySelector('.cfg-cnt').value.trim(),
+                type: card.querySelector('.cfg-typ').value
+            };
+            saveRowConfig(dataIdx, cfg);
+            const koP = card.querySelector('.ko-pilot').value;
+            const koD = card.querySelector('.ko-dialog').value;
+            logHistory(csvData[dataIdx][0], koP, koD, cfg);
+        }
+
+        // 페이지 네비게이션
+        function prevPage() { if (currentPage > 0) { currentPage--; renderUI(); window.scrollTo(0,0); } }
+        function nextPage() { if ((currentPage + 1) * itemsPerPage < csvData.length) { currentPage++; renderUI(); window.scrollTo(0,0); } }
+        function jumpToPage() {
+            const page = parseInt(document.getElementById('pageJumpInput').value) - 1;
+            const total = Math.ceil(csvData.length / itemsPerPage);
+            if (page >= 0 && page < total) { currentPage = page; renderUI(); window.scrollTo(0,0); }
+            else alert(`1에서 ${total} 사이의 페이지를 입력하세요.`);
+        }
+
+        // 검색 기능
+        function searchText(mode) {
+            if (csvData.length === 0) return;
+            const query = document.getElementById('searchInput').value.trim();
+            if (!query) return;
+
+            if (query !== lastSearchQuery || mode !== lastSearchMode) {
+                lastSearchQuery = query; lastSearchMode = mode; searchMatches = [];
+                csvData.forEach((row, idx) => {
+                    const matchKo = (row[4]||"").includes(query) || (row[5]||"").includes(query);
+                    const matchAll = matchKo || (row[2]||"").includes(query) || (row[3]||"").includes(query);
+                    if (mode === 'ko' ? matchKo : matchAll) searchMatches.push(idx);
+                });
+                if (searchMatches.length === 0) {
+                    alert(`❌ 일치하는 ${mode==='ko'?'한글 ':'전체 '}대사가 없습니다.`);
+                    currentMatchIdx = -1; return;
+                }
+                currentMatchIdx = 0;
+            } else {
+                if (searchMatches.length === 0) return;
+                currentMatchIdx = (currentMatchIdx + 1) % searchMatches.length;
+            }
+
+            const targetRowIdx = searchMatches[currentMatchIdx];
+            currentPage = Math.floor(targetRowIdx / itemsPerPage);
+            renderUI();
+            
+            // 검색된 항목으로 스크롤 이동
+            setTimeout(() => {
+                const elem = document.querySelector(`.ko-pilot[data-idx="${targetRowIdx}"]`);
+                if (elem) elem.closest('.row-card').scrollIntoView({ behavior: 'smooth', block: 'center' });
+            }, 100);
+        }
+
+        // 바이트 초과 탐색
+        function navigateOverflow(dir) {
+            if (csvData.length === 0) return;
+            const overflows = [];
+            csvData.forEach((row, idx) => {
+                if (!row[6]) return;
+                const jpB = getCP932Length(`${row[2]}KK${row[3]}`);
+                const mapB = getCP932Length(row[6]);
+                if (mapB > jpB) overflows.push(idx);
+            });
+
+            if (overflows.length === 0) {
+                document.getElementById('overflowStatus').innerText = "초과 없음";
+                alert('✅ 현재 바이트가 초과된 대사가 없습니다.');
+                return;
+            }
+
+            let targetIdx = -1;
+            if (dir === 1) {
+                targetIdx = overflows.find(idx => idx > lastOverflowIdx) ?? overflows[0];
+            } else {
+                targetIdx = [...overflows].reverse().find(idx => idx < lastOverflowIdx) ?? overflows[overflows.length - 1];
+            }
+
+            lastOverflowIdx = targetIdx;
+            currentPage = Math.floor(targetIdx / itemsPerPage);
+            renderUI();
+            document.getElementById('overflowStatus').innerText = `[${overflows.indexOf(targetIdx)+1}/${overflows.length}]`;
+        }
+
+        // 히스토리 모달
+        function showHistory(dataIdx) {
+            const offset = csvData[dataIdx][0];
+            const hist = historyData[offset] || [];
+            document.getElementById('historyModalTitle').innerText = `📜 히스토리 [Offset: ${offset}]`;
+            const body = document.getElementById('historyModalBody');
+            
+            if (hist.length === 0) {
+                body.innerHTML = `<div style="padding:20px; text-align:center; color:#888;">이 대사에 기록된 수정 히스토리가 없습니다.</div>`;
+            } else {
+                body.innerHTML = "";
+                [...hist].reverse().forEach((entry, idx) => {
+                    const cfgStr = entry.config ? `${entry.config.gender||''}/${entry.config.robot||''}/${entry.config.playcount||''}/${entry.config.type||''}` : '설정없음';
+                    const div = document.createElement('div');
+                    div.className = 'history-item';
+                    div.innerHTML = `
+                        <div class="history-time">🕒 ${entry.time} | 설정: [${cfgStr}]</div>
+                        <div style="margin:4px 0; color:#0d47a1;"><b>파일럿:</b> ${entry.ko_p}</div>
+                        <div style="background:#f5f5f5; padding:4px; border-radius:4px;"><b>대사:</b> ${entry.ko_d}</div>
+                        <button class="btn btn-warning" style="margin-top:6px; padding:4px 8px; font-size:11px;" onclick='restoreHistory(${dataIdx}, ${JSON.stringify(entry).replace(/'/g, "&#39;")})'>이 내역으로 원복</button>
+                    `;
+                    body.appendChild(div);
+                });
+            }
+            document.getElementById('historyModal').style.display = 'flex';
+        }
+
+        function restoreHistory(dataIdx, entry) {
+            if (!confirm(`[${entry.time}] 시점의 대사와 설정으로 원복하시겠습니까?`)) return;
+            csvData[dataIdx][4] = entry.ko_p;
+            csvData[dataIdx][5] = entry.ko_d;
+            if (entry.config && Object.values(entry.config).some(v=>v!=="")) {
+                csvData[dataIdx][7] = JSON.stringify(entry.config);
+            } else {
+                csvData[dataIdx][7] = "";
+            }
+            closeModal();
+            renderUI();
+            alert('✅ 원복이 완료되었습니다!');
+        }
+
+        function closeModal() { document.getElementById('historyModal').style.display = 'none'; }
+
+        // CSV 다운로드 (쌍따옴표 탈출 완벽 구현)
+        function exportCSV() {
+            if (csvData.length === 0) return;
+            const header = ["오프셋", "글자수 정보", "파일럿", "일본어 대사", "한국어 파일럿", "한국어 대사", "매핑값", "설정값"];
+            const allRows = [header, ...csvData];
+            const csvContent = "\uFEFF" + allRows.map(e => 
+                e.map(cell => `"${String(cell||"").replace(/"/g, '""')}"`).join(",")
+            ).join("\r\n");
+
+            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            const link = document.createElement("a");
+            link.href = URL.createObjectURL(blob);
+            link.download = `add01dat_modified_${Date.now()}.csv`;
+            link.click();
+        }
+
+        // BIN 바이너리 주입 및 다운로드
+        function injectToBin() {
+            if (!binBuffer) return alert('❌ 먼저 1번 패널에서 [add01dat.bin] 파일을 선택해 로드해주세요.');
+            if (typeof Encoding === 'undefined') return alert('❌ 일본어 인코딩 라이브러리가 로드되지 않았습니다. 인터넷 연결을 확인하세요.');
+
+            // ArrayBuffer 복사 (원본 보호)
+            const newBuffer = binBuffer.slice(0);
+            const uint8 = new Uint8Array(newBuffer);
+            const overflowData = [];
+            let count = 0;
+
+            csvData.forEach(row => {
+                if (!row[6]) return;
+                const offset = parseInt(row[0], 16);
+                if (isNaN(offset)) return;
+
+                const fullJp = `${row[2]}KK${row[3]}`;
+                const jpBytes = Encoding.stringToCode(fullJp, 'SJIS');
+                const targetBytes = Encoding.stringToCode(row[6], 'SJIS');
+
+                let finalBytes;
+                if (targetBytes.length > jpBytes.length) {
+                    finalBytes = targetBytes.slice(0, jpBytes.length); // 초과분 절삭
+                    overflowData.push(row);
+                } else {
+                    finalBytes = new Array(jpBytes.length).fill(0); // 0x00 으로 패딩
+                    for(let i=0; i<targetBytes.length; i++) finalBytes[i] = targetBytes[i];
+                }
+
+                // 메모리에 바이너리 덮어쓰기
+                for(let i=0; i<finalBytes.length; i++) {
+                    if (offset + i < uint8.length) {
+                        uint8[offset + i] = finalBytes[i];
+                    }
+                }
+                count++;
+            });
+
+            // 변경된 bin 파일 다운로드
+            const binBlob = new Blob([newBuffer], { type: 'application/octet-stream' });
+            const binLink = document.createElement("a");
+            binLink.href = URL.createObjectURL(binBlob);
+            binLink.download = "add01dat.bin";
+            binLink.click();
+
+            // 바이트 초과 내역이 있다면 별도 CSV 자동 다운로드
+            let msgSuffix = "";
+            if (overflowData.length > 0) {
+                const header = ["오프셋", "글자수 정보", "파일럿", "일본어 대사", "한국어 파일럿", "한국어 대사", "매핑값", "설정값"];
+                const ovContent = "\uFEFF" + [header, ...overflowData].map(e => e.map(cell => `"${String(cell||"").replace(/"/g, '""')}"`).join(",")).join("\r\n");
+                const ovBlob = new Blob([ovContent], { type: 'text/csv;charset=utf-8;' });
+                const ovLink = document.createElement("a");
+                ovLink.href = URL.createObjectURL(ovBlob);
+                ovLink.download = "overflow_items.csv";
+                setTimeout(() => ovLink.click(), 500); // 0.5초 뒤 다운로드
+                msgSuffix = `\n\n⚠️ 바이트 초과 ${overflowData.length}건 발생!\n잘린 내용을 담은 'overflow_items.csv' 파일이 함께 다운로드되었습니다.`;
+            }
+
+            alert(`🎉 총 ${count}개 항목을 BIN 바이너리에 주입하여 다운로드했습니다!${msgSuffix}`);
+        }
+    </script>
+</body>
+</html>
